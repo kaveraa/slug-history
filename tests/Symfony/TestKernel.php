@@ -139,5 +139,6 @@ final class TestKernel extends Kernel
 
         // Without a logger, Symfony writes the expected 404s to the error output.
         $container->services()->set('logger', NullLogger::class);
+        $container->services()->set('test.first_segment', FirstSegmentScope::class);
     }
 }

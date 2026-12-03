@@ -85,6 +85,16 @@ final class RedirectListenerTest extends BundleTestCase
         self::assertSame('/nous-ecrire', $this->get('/contact')->headers->get('Location'));
     }
 
+    public function test_the_scope_can_be_read_from_the_request(): void
+    {
+        $container = $this->boot(['scope_resolver' => 'test.first_segment']);
+        $this->remember($container, 'contact', 'nous-ecrire', scope: 'fr');
+        $this->remember($container, 'contact', 'write-to-us', scope: 'en');
+
+        self::assertSame('/fr/nous-ecrire', $this->get('/fr/contact')->headers->get('Location'));
+        self::assertSame('/en/write-to-us', $this->get('/en/contact')->headers->get('Location'));
+    }
+
     public function test_without_the_automatic_redirection_nothing_happens(): void
     {
         $container = $this->boot(['auto_redirect' => false]);
