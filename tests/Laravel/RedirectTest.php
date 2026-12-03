@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Kaveraa\SlugHistory\Tests\Laravel;
 
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Kaveraa\SlugHistory\Laravel\Middleware\RedirectToCurrentSlug;
 use Kaveraa\SlugHistory\Tests\Laravel\Fixtures\Article;
 
 /**
@@ -100,6 +102,21 @@ final class RedirectTest extends TestCase
         $article->update(['slug' => 'nouveau']);
 
         $this->get('/articles/ancien')->assertStatus(308);
+    }
+
+    public function test_an_app_served_from_a_subfolder_keeps_it_in_the_redirection(): void
+    {
+        $this->history()->remember(Article::class, 1, 'ancien', 'nouveau');
+
+        $request = Request::create('/monsite/articles/ancien', server: [
+            'SCRIPT_FILENAME' => '/var/www/monsite/index.php',
+            'SCRIPT_NAME' => '/monsite/index.php',
+        ]);
+
+        $response = (new RedirectToCurrentSlug($this->history()))
+            ->handle($request, static fn () => response('', 404));
+
+        self::assertSame('/monsite/articles/nouveau', $response->headers->get('Location'));
     }
 
     /**

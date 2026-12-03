@@ -49,7 +49,7 @@ final class RedirectToCurrentSlug
             return $response;
         }
 
-        return new RedirectResponse($path . $this->queryString($request), $this->status);
+        return new RedirectResponse($request->getBaseUrl() . $path . $this->queryString($request), $this->status);
     }
 
     /**
