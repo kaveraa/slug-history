@@ -6,6 +6,8 @@ namespace Kaveraa\SlugHistory\Tests\Laravel;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Kaveraa\SlugHistory\Event\SlugRedirected;
 use Kaveraa\SlugHistory\Laravel\Middleware\RedirectToCurrentSlug;
 use Kaveraa\SlugHistory\Tests\Laravel\Fixtures\Article;
 
@@ -102,6 +104,24 @@ final class RedirectTest extends TestCase
         $article->update(['slug' => 'nouveau']);
 
         $this->get('/articles/ancien')->assertStatus(308);
+    }
+
+    public function test_each_redirection_is_announced_and_counted(): void
+    {
+        Event::fake([SlugRedirected::class]);
+
+        $article = Article::query()->create(['slug' => 'ancien', 'title' => 'Ancien']);
+        $article->update(['slug' => 'nouveau']);
+
+        $this->get('/articles/ancien')->assertRedirect('/articles/nouveau');
+
+        Event::assertDispatched(
+            SlugRedirected::class,
+            static fn (SlugRedirected $event): bool => $event->from === '/articles/ancien'
+                && $event->to === '/articles/nouveau'
+                && $event->status === 301,
+        );
+        self::assertSame(1, $this->history()->find('ancien')?->hits);
     }
 
     public function test_an_app_served_from_a_subfolder_keeps_it_in_the_redirection(): void

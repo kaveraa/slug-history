@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Kaveraa\SlugHistory\Laravel\Middleware;
 
 use Closure;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Kaveraa\SlugHistory\Event\SlugRedirected;
 use Kaveraa\SlugHistory\SlugHistory;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -28,6 +30,8 @@ final class RedirectToCurrentSlug
         private readonly int $status = 301,
         /** A fixed scope, or a function that reads it from the request. */
         private readonly Closure|string $scope = '',
+        /** Receives a SlugRedirected event for each redirect. */
+        private readonly ?Dispatcher $events = null,
     ) {
     }
 
@@ -48,6 +52,8 @@ final class RedirectToCurrentSlug
         if ($path === null) {
             return $response;
         }
+
+        $this->events?->dispatch(new SlugRedirected($request->getPathInfo(), $path, $this->status));
 
         return new RedirectResponse($request->getBaseUrl() . $path . $this->queryString($request), $this->status);
     }

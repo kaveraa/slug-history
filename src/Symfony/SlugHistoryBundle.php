@@ -159,6 +159,7 @@ final class SlugHistoryBundle extends AbstractBundle
                 service(SlugHistory::class),
                 $config['status'],
                 $config['scope_resolver'] === null ? $config['scope'] : closure(service($config['scope_resolver'])),
+                service('event_dispatcher'),
             ])
             ->tag('kernel.event_listener', ['event' => 'kernel.exception']);
     }

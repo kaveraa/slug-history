@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kaveraa\SlugHistory\Laravel;
 
 use Closure;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\ConnectionResolverInterface;
@@ -55,6 +56,7 @@ final class SlugHistoryServiceProvider extends ServiceProvider
                 $app->make(SlugHistory::class),
                 (int) $app->make('config')->get('slug-history.status', 301),
                 self::scope($app->make('config')->get('slug-history.scope', '')),
+                $app->make(Dispatcher::class),
             ),
         );
     }
