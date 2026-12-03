@@ -7,6 +7,7 @@ namespace Kaveraa\SlugHistory\Tests\Symfony;
 use Kaveraa\SlugHistory\PastSlug;
 use Kaveraa\SlugHistory\SlugHistory;
 use Kaveraa\SlugHistory\Store;
+use Kaveraa\SlugHistory\Symfony\Command\CheckCommand;
 use Kaveraa\SlugHistory\Symfony\Command\HistoryCommand;
 use Kaveraa\SlugHistory\Symfony\Command\ImportCommand;
 use Kaveraa\SlugHistory\Symfony\Command\InstallCommand;
@@ -117,7 +118,7 @@ final class CommandsTest extends BundleTestCase
         self::assertStringContainsString('pas les deux', $both->getDisplay());
     }
 
-    public function test_import_fills_the_history_from_a_csv_file(): void
+    public function test_import_then_check_an_address(): void
     {
         $container = $this->boot();
 
@@ -135,6 +136,11 @@ final class CommandsTest extends BundleTestCase
         self::assertSame(Command::SUCCESS, $import->getStatusCode());
         self::assertStringContainsString('1 ancienne(s) adresse(s) importée(s)', $import->getDisplay());
         self::assertStringContainsString('ignorée(s) : 2', $import->getDisplay());
+
+        $check = $this->tester($container, CheckCommand::class);
+        $check->execute(['path' => '/blog/ancien'], ['decorated' => false]);
+
+        self::assertStringContainsString('/blog/ancien -> /blog/nouveau', $check->getDisplay());
 
         $missing = $this->tester($container, ImportCommand::class);
         $missing->execute(['file' => $file], ['decorated' => false]);

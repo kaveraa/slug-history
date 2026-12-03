@@ -120,6 +120,15 @@ final class CommandsTest extends TestCase
         self::assertSame('/nous-ecrire', $this->history()->newPathFor('/contact', 'fr'));
     }
 
+    public function test_check_says_where_an_address_leads_without_counting_a_visit(): void
+    {
+        $this->rememberAt('ancien', 'nouveau', '2026-01-01 00:00:00');
+
+        self::assertStringContainsString('/blog/ancien -> /blog/nouveau', $this->fire('slugs:check', ['path' => '/blog/ancien']));
+        self::assertStringContainsString('aucune redirection', $this->fire('slugs:check', ['path' => '/blog/inconnu']));
+        self::assertSame(0, $this->history()->find('ancien')?->hits);
+    }
+
     public function test_history_lists_the_past_addresses_of_a_content(): void
     {
         $article = Article::query()->create(['slug' => 'un', 'title' => 'Un']);

@@ -10,6 +10,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Support\ServiceProvider;
+use Kaveraa\SlugHistory\Laravel\Console\CheckCommand;
 use Kaveraa\SlugHistory\Laravel\Console\HistoryCommand;
 use Kaveraa\SlugHistory\Laravel\Console\ImportCommand;
 use Kaveraa\SlugHistory\Laravel\Console\InstallCommand;
@@ -82,6 +83,7 @@ final class SlugHistoryServiceProvider extends ServiceProvider
                 PurgeCommand::class,
                 HistoryCommand::class,
                 ImportCommand::class,
+                CheckCommand::class,
             ]);
         }
 
