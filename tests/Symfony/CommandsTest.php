@@ -8,6 +8,7 @@ use Kaveraa\SlugHistory\PastSlug;
 use Kaveraa\SlugHistory\SlugHistory;
 use Kaveraa\SlugHistory\Store;
 use Kaveraa\SlugHistory\Symfony\Command\HistoryCommand;
+use Kaveraa\SlugHistory\Symfony\Command\ImportCommand;
 use Kaveraa\SlugHistory\Symfony\Command\InstallCommand;
 use Kaveraa\SlugHistory\Symfony\Command\PurgeCommand;
 use Kaveraa\SlugHistory\Tests\Doctrine\Entity\Article;
@@ -114,6 +115,31 @@ final class CommandsTest extends BundleTestCase
 
         self::assertSame(Command::FAILURE, $both->getStatusCode());
         self::assertStringContainsString('pas les deux', $both->getDisplay());
+    }
+
+    public function test_import_fills_the_history_from_a_csv_file(): void
+    {
+        $container = $this->boot();
+
+        $file = (string) tempnam(sys_get_temp_dir(), 'slugs');
+        file_put_contents($file, Article::class . ",1,ancien,nouveau\n" . Article::class . ",2,pareil,pareil\n");
+
+        $import = $this->tester($container, ImportCommand::class);
+
+        try {
+            $import->execute(['file' => $file], ['decorated' => false]);
+        } finally {
+            unlink($file);
+        }
+
+        self::assertSame(Command::SUCCESS, $import->getStatusCode());
+        self::assertStringContainsString('1 ancienne(s) adresse(s) importée(s)', $import->getDisplay());
+        self::assertStringContainsString('ignorée(s) : 2', $import->getDisplay());
+
+        $missing = $this->tester($container, ImportCommand::class);
+        $missing->execute(['file' => $file], ['decorated' => false]);
+
+        self::assertSame(Command::FAILURE, $missing->getStatusCode());
     }
 
     public function test_history_lists_the_past_addresses_of_one_content(): void

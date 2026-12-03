@@ -11,6 +11,7 @@ use Kaveraa\SlugHistory\Doctrine\SlugSettings;
 use Kaveraa\SlugHistory\SlugHistory;
 use Kaveraa\SlugHistory\Store;
 use Kaveraa\SlugHistory\Symfony\Command\HistoryCommand;
+use Kaveraa\SlugHistory\Symfony\Command\ImportCommand;
 use Kaveraa\SlugHistory\Symfony\Command\InstallCommand;
 use Kaveraa\SlugHistory\Symfony\Command\PurgeCommand;
 use Kaveraa\SlugHistory\SystemClock;
@@ -147,6 +148,10 @@ final class SlugHistoryBundle extends AbstractBundle
             ->tag('console.command');
 
         $services->set(HistoryCommand::class)
+            ->args([service(SlugHistory::class)])
+            ->tag('console.command');
+
+        $services->set(ImportCommand::class)
             ->args([service(SlugHistory::class)])
             ->tag('console.command');
 

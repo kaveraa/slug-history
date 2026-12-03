@@ -11,6 +11,7 @@ use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Support\ServiceProvider;
 use Kaveraa\SlugHistory\Laravel\Console\HistoryCommand;
+use Kaveraa\SlugHistory\Laravel\Console\ImportCommand;
 use Kaveraa\SlugHistory\Laravel\Console\InstallCommand;
 use Kaveraa\SlugHistory\Laravel\Console\PurgeCommand;
 use Kaveraa\SlugHistory\Laravel\Middleware\RedirectToCurrentSlug;
@@ -76,7 +77,12 @@ final class SlugHistoryServiceProvider extends ServiceProvider
                 self::UPGRADE => database_path('migrations/' . date('Y_m_d_His') . '_add_hits_to_past_slugs_table.php'),
             ], 'slug-history-upgrade');
 
-            $this->commands([InstallCommand::class, PurgeCommand::class, HistoryCommand::class]);
+            $this->commands([
+                InstallCommand::class,
+                PurgeCommand::class,
+                HistoryCommand::class,
+                ImportCommand::class,
+            ]);
         }
 
         if ((bool) $this->app->make('config')->get('slug-history.auto_redirect', true)) {

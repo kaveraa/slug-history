@@ -35,6 +35,7 @@ final class TestKernel extends Kernel
         'Kaveraa\SlugHistory\Symfony\Command\InstallCommand',
         'Kaveraa\SlugHistory\Symfony\Command\PurgeCommand',
         'Kaveraa\SlugHistory\Symfony\Command\HistoryCommand',
+        'Kaveraa\SlugHistory\Symfony\Command\ImportCommand',
         'Psr\Clock\ClockInterface',
         'doctrine.orm.entity_manager',
         'doctrine.dbal.default_connection',

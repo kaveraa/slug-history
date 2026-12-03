@@ -97,6 +97,29 @@ final class CommandsTest extends TestCase
         self::assertStringContainsString('pas les deux', Artisan::output());
     }
 
+    public function test_import_fills_the_history_from_a_csv_file(): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'slugs');
+        file_put_contents($file, implode("\n", [
+            'type,id,ancien,actuel,portee',
+            Article::class . ',1,ancien,nouveau',
+            Article::class . ',2,contact,nous-ecrire,fr',
+            ',3,orphelin,ailleurs',
+            Article::class . ',4,pareil,pareil',
+        ]));
+
+        try {
+            $output = $this->fire('slugs:import', ['file' => $file]);
+        } finally {
+            unlink($file);
+        }
+
+        self::assertStringContainsString('2 ancienne(s) adresse(s) importée(s)', $output);
+        self::assertStringContainsString('Ligne(s) ignorée(s) : 4, 5', $output);
+        self::assertSame('/nouveau', $this->history()->newPathFor('/ancien'));
+        self::assertSame('/nous-ecrire', $this->history()->newPathFor('/contact', 'fr'));
+    }
+
     public function test_history_lists_the_past_addresses_of_a_content(): void
     {
         $article = Article::query()->create(['slug' => 'un', 'title' => 'Un']);
