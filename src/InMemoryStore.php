@@ -10,7 +10,7 @@ use DateTimeImmutable;
  * An in-memory store: for the tests, and for an application that does not
  * want a table.
  */
-final class InMemoryStore implements Store
+final class InMemoryStore implements Store, TracksHits
 {
     /** @var array<string, PastSlug> */
     private array $rows = [];
@@ -74,6 +74,40 @@ final class InMemoryStore implements Store
 
         foreach ($this->rows as $key => $row) {
             if ($row->rememberedAt !== null && $row->rememberedAt < $before) {
+                unset($this->rows[$key]);
+                ++$gone;
+            }
+        }
+
+        return $gone;
+    }
+
+    public function hit(string $slug, string $scope, DateTimeImmutable $at): void
+    {
+        $found = $this->rows[self::key($slug, $scope)] ?? null;
+
+        if ($found !== null) {
+            $this->rows[self::key($slug, $scope)] = new PastSlug(
+                $found->type,
+                $found->id,
+                $found->slug,
+                $found->currentSlug,
+                $found->scope,
+                $found->rememberedAt,
+                $at,
+                $found->hits + 1,
+            );
+        }
+    }
+
+    public function purgeUnused(DateTimeImmutable $before): int
+    {
+        $gone = 0;
+
+        foreach ($this->rows as $key => $row) {
+            $lastSeen = $row->lastHitAt ?? $row->rememberedAt;
+
+            if ($lastSeen !== null && $lastSeen < $before) {
                 unset($this->rows[$key]);
                 ++$gone;
             }

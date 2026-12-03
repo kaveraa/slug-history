@@ -11,6 +11,7 @@ use InvalidArgumentException;
 use Kaveraa\SlugHistory\Doctrine\DbalStore;
 use Kaveraa\SlugHistory\Doctrine\SchemaInstaller;
 use Kaveraa\SlugHistory\PastSlug;
+use Kaveraa\SlugHistory\SlugHistory;
 use Kaveraa\SlugHistory\Store;
 use Kaveraa\SlugHistory\Tests\Support\StoreContract;
 
@@ -40,6 +41,18 @@ final class DbalStoreTest extends StoreContract
     protected function store(): Store
     {
         return $this->dbal;
+    }
+
+    public function test_a_table_from_1_0_keeps_redirecting_until_it_is_migrated(): void
+    {
+        $this->connection->executeStatement('ALTER TABLE past_slugs DROP COLUMN last_hit_at');
+        $this->connection->executeStatement('ALTER TABLE past_slugs DROP COLUMN hits');
+
+        $history = new SlugHistory($this->dbal);
+        $history->remember('App\Entity\Article', 1, 'ancien', 'nouveau');
+
+        self::assertSame('/nouveau', $history->follow('/ancien'));
+        self::assertSame(0, $history->find('ancien')?->hits);
     }
 
     public function test_the_table_refuses_two_contents_behind_one_address(): void

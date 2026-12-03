@@ -28,11 +28,11 @@ trait HasSlugHistory
     public static function bootHasSlugHistory(): void
     {
         // A living content takes this address: the history must let it go.
-        static::created(static function (Model $model): void {
+        static::created(static function (self $model): void {
             $model->releaseCurrentSlug();
         });
 
-        static::updated(static function (Model $model): void {
+        static::updated(static function (self $model): void {
             $model->rememberSlugChange();
         });
 
@@ -42,18 +42,18 @@ trait HasSlugHistory
         // on forceDeleted when the model uses SoftDeletes, and on deleted
         // otherwise, where the deletion is really final.
         if (in_array(SoftDeletes::class, class_uses_recursive(static::class), true)) {
-            static::restored(static function (Model $model): void {
+            static::registerModelEvent('restored', static function (self $model): void {
                 $model->releaseCurrentSlug();
             });
 
-            static::forceDeleted(static function (Model $model): void {
+            static::registerModelEvent('forceDeleted', static function (self $model): void {
                 $model->forgetPastSlugs();
             });
 
             return;
         }
 
-        static::deleted(static function (Model $model): void {
+        static::deleted(static function (self $model): void {
             $model->forgetPastSlugs();
         });
     }
@@ -145,7 +145,6 @@ trait HasSlugHistory
     protected function slugHistoryColumnName(): string
     {
         if (property_exists($this, 'slugHistoryColumn')) {
-            /** @var mixed $declared */
             $declared = $this->slugHistoryColumn;
 
             if (is_string($declared) && $declared !== '') {

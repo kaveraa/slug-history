@@ -51,6 +51,32 @@ final class SchemaInstallerTest extends TestCase
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM past_slugs'));
     }
 
+    public function test_a_table_from_1_0_gets_the_visit_columns(): void
+    {
+        $installer = new SchemaInstaller($this->connection);
+        $installer->install();
+        $this->connection->executeStatement('ALTER TABLE past_slugs DROP COLUMN last_hit_at');
+        $this->connection->executeStatement('ALTER TABLE past_slugs DROP COLUMN hits');
+
+        $this->connection->insert('past_slugs', [
+            'subject_type' => 'App\Entity\Article',
+            'subject_id' => '1',
+            'slug' => 'ancien',
+            'current_slug' => 'nouveau',
+            'scope' => '',
+            'created_at' => '2026-01-10 09:00:00',
+        ]);
+
+        self::assertTrue($installer->install(), 'les colonnes manquaient');
+
+        $table = $this->connection->createSchemaManager()->introspectTable('past_slugs');
+
+        self::assertTrue($table->hasColumn('last_hit_at'));
+        self::assertTrue($table->hasColumn('hits'));
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT hits FROM past_slugs WHERE slug = ?', ['ancien']));
+        self::assertFalse($installer->install(), 'il n\'y avait plus rien à faire');
+    }
+
     public function test_the_scope_column_is_never_null(): void
     {
         $column = (new SchemaInstaller($this->connection))->table()->getColumn('scope');

@@ -7,6 +7,7 @@ namespace Kaveraa\SlugHistory\Tests\Support;
 use DateTimeImmutable;
 use Kaveraa\SlugHistory\PastSlug;
 use Kaveraa\SlugHistory\Store;
+use Kaveraa\SlugHistory\TracksHits;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -140,6 +141,41 @@ abstract class StoreContract extends TestCase
 
         self::assertCount(1, $store->allFor(self::ARTICLE, '9f1c-4b2e'));
         self::assertSame('9f1c-4b2e', (string) $store->find('ancien')?->id);
+    }
+
+    public function test_a_visit_is_counted(): void
+    {
+        $store = $this->store();
+        self::assertInstanceOf(TracksHits::class, $store);
+
+        $store->remember($this->past('ancien', 'nouveau'));
+        $store->hit('ancien', '', new DateTimeImmutable('2026-02-01 10:00:00'));
+        $store->hit('ancien', '', new DateTimeImmutable('2026-02-03 10:00:00'));
+
+        $found = $store->find('ancien');
+
+        self::assertSame(2, $found?->hits);
+        self::assertEquals(new DateTimeImmutable('2026-02-03 10:00:00'), $found->lastHitAt);
+    }
+
+    public function test_only_the_addresses_nobody_follows_are_cleaned_up(): void
+    {
+        $store = $this->store();
+        self::assertInstanceOf(TracksHits::class, $store);
+
+        $store->remember($this->past('oublie', 'actuel', at: '2025-01-01 00:00:00'));
+        $store->remember($this->past('suivi', 'actuel-2', id: 2, at: '2025-01-01 00:00:00'));
+        $store->remember($this->past('plus-suivi', 'actuel-3', id: 3, at: '2025-01-01 00:00:00'));
+        $store->remember($this->past('neuf', 'actuel-4', id: 4, at: '2026-09-01 00:00:00'));
+        $store->hit('suivi', '', new DateTimeImmutable('2026-10-01 00:00:00'));
+        $store->hit('plus-suivi', '', new DateTimeImmutable('2025-06-01 00:00:00'));
+
+        self::assertSame(2, $store->purgeUnused(new DateTimeImmutable('2026-01-01 00:00:00')));
+
+        self::assertNull($store->find('oublie'));
+        self::assertNull($store->find('plus-suivi'));
+        self::assertNotNull($store->find('suivi'));
+        self::assertNotNull($store->find('neuf'));
     }
 
     private function past(

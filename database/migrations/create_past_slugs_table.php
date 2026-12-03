@@ -38,6 +38,11 @@ return new class extends Migration {
             // is the same, so that both frameworks share the schema.
             $table->timestamp('created_at');
 
+            // The visits of the address: slugs:purge --unused-for keeps the
+            // ones still followed, however old they are.
+            $table->timestamp('last_hit_at')->nullable();
+            $table->unsignedInteger('hits')->default(0);
+
             // The heart of the contract: one address leads to only one content.
             $table->unique(['slug', 'scope']);
 

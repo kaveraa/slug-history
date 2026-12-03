@@ -26,15 +26,30 @@ final class SchemaInstaller
     }
 
     /**
-     * Creates the table if it is missing. Returns false when there was nothing to do.
+     * Creates the table if it is missing, or adds the columns a table from an
+     * older version lacks. Returns false when there was nothing to do.
      */
     public function install(): bool
     {
-        if ($this->exists()) {
+        $schema = $this->connection->createSchemaManager();
+
+        if (!$schema->tablesExist([$this->table])) {
+            $schema->createTable($this->table());
+
+            return true;
+        }
+
+        $current = $schema->introspectTable($this->table);
+        $wanted = clone $current;
+        self::addHitColumns($wanted);
+
+        $diff = $schema->createComparator()->compareTables($current, $wanted);
+
+        if ($diff->isEmpty()) {
             return false;
         }
 
-        $this->connection->createSchemaManager()->createTable($this->table());
+        $schema->alterTable($diff);
 
         return true;
     }
@@ -67,11 +82,26 @@ final class SchemaInstaller
         $table->addColumn('current_slug', Types::STRING, ['length' => self::LENGTH, 'notnull' => true]);
         $table->addColumn('scope', Types::STRING, ['length' => self::LENGTH, 'notnull' => true, 'default' => '']);
         $table->addColumn('created_at', Types::DATETIME_IMMUTABLE, ['notnull' => true]);
+        self::addHitColumns($table);
 
         $table->setPrimaryKey(['id']);
         $table->addUniqueIndex(['slug', 'scope'], $this->table . '_slug_scope_unique');
         $table->addIndex(['subject_type', 'subject_id'], $this->table . '_subject_index');
 
         return $table;
+    }
+
+    /**
+     * The visits of each address, added in 1.1.
+     */
+    private static function addHitColumns(Table $table): void
+    {
+        if (!$table->hasColumn('last_hit_at')) {
+            $table->addColumn('last_hit_at', Types::DATETIME_IMMUTABLE, ['notnull' => false]);
+        }
+
+        if (!$table->hasColumn('hits')) {
+            $table->addColumn('hits', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+        }
     }
 }

@@ -54,12 +54,14 @@ final class HistoryCommand extends Command
         $io->title(sprintf('Anciennes adresses de %s #%s', $type, $id));
 
         $io->table(
-            ['Ancienne adresse', 'Adresse actuelle', 'Portée', 'Retenue le'],
+            ['Ancienne adresse', 'Adresse actuelle', 'Portée', 'Retenue le', 'Visites', 'Dernière visite'],
             array_map(static fn (PastSlug $one): array => [
                 $one->slug,
                 $one->currentSlug,
                 $one->scope === '' ? '-' : $one->scope,
                 $one->rememberedAt?->format('Y-m-d H:i') ?? '-',
+                $one->hits,
+                $one->lastHitAt?->format('Y-m-d H:i') ?? '-',
             ], $past),
         );
 

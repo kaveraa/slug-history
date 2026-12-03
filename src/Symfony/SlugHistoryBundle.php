@@ -10,7 +10,9 @@ use Kaveraa\SlugHistory\Doctrine\SlugHistoryListener;
 use Kaveraa\SlugHistory\Doctrine\SlugSettings;
 use Kaveraa\SlugHistory\SlugHistory;
 use Kaveraa\SlugHistory\Store;
+use Kaveraa\SlugHistory\Symfony\Command\CheckCommand;
 use Kaveraa\SlugHistory\Symfony\Command\HistoryCommand;
+use Kaveraa\SlugHistory\Symfony\Command\ImportCommand;
 use Kaveraa\SlugHistory\Symfony\Command\InstallCommand;
 use Kaveraa\SlugHistory\Symfony\Command\PurgeCommand;
 use Kaveraa\SlugHistory\SystemClock;
@@ -20,6 +22,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\closure;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 /**
@@ -38,6 +41,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  *         auto_redirect: true  # adds the redirect listener by itself
  *         keep_for_days: ~     # null = forever
  *         scope: ''
+ *         scope_resolver: ~    # id of an invokable service: fn (Request): string
  */
 final class SlugHistoryBundle extends AbstractBundle
 {
@@ -80,6 +84,10 @@ final class SlugHistoryBundle extends AbstractBundle
                     ->info('La portée par défaut : la langue, la rubrique parente, ce qui rend l\'adresse unique.')
                     ->defaultValue('')
                 ->end()
+                ->scalarNode('scope_resolver')
+                    ->info('Un service invocable qui reçoit la requête et rend la portée, pour un site multilingue. Remplace scope à la redirection.')
+                    ->defaultNull()
+                ->end()
             ->end();
     }
 
@@ -90,6 +98,7 @@ final class SlugHistoryBundle extends AbstractBundle
      *     auto_redirect: bool,
      *     keep_for_days: int|null,
      *     scope: string,
+     *     scope_resolver: string|null,
      * } $config
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
@@ -143,12 +152,25 @@ final class SlugHistoryBundle extends AbstractBundle
             ->args([service(SlugHistory::class)])
             ->tag('console.command');
 
+        $services->set(ImportCommand::class)
+            ->args([service(SlugHistory::class)])
+            ->tag('console.command');
+
+        $services->set(CheckCommand::class)
+            ->args([service(SlugHistory::class)])
+            ->tag('console.command');
+
         if (!$config['auto_redirect']) {
             return;
         }
 
         $services->set(RedirectListener::class)
-            ->args([service(SlugHistory::class), $config['status'], $config['scope']])
+            ->args([
+                service(SlugHistory::class),
+                $config['status'],
+                $config['scope_resolver'] === null ? $config['scope'] : closure(service($config['scope_resolver'])),
+                service('event_dispatcher'),
+            ])
             ->tag('kernel.event_listener', ['event' => 'kernel.exception']);
     }
 

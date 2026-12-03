@@ -16,7 +16,7 @@ final class Path
      */
     public static function segments(string $path): array
     {
-        $trimmed = trim(parse_url($path, PHP_URL_PATH) ?? $path, '/');
+        $trimmed = trim(parse_url($path, PHP_URL_PATH) ?: $path, '/');
 
         return $trimmed === '' ? [] : explode('/', $trimmed);
     }

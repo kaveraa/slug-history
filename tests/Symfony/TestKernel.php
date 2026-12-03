@@ -35,6 +35,8 @@ final class TestKernel extends Kernel
         'Kaveraa\SlugHistory\Symfony\Command\InstallCommand',
         'Kaveraa\SlugHistory\Symfony\Command\PurgeCommand',
         'Kaveraa\SlugHistory\Symfony\Command\HistoryCommand',
+        'Kaveraa\SlugHistory\Symfony\Command\ImportCommand',
+        'Kaveraa\SlugHistory\Symfony\Command\CheckCommand',
         'Psr\Clock\ClockInterface',
         'doctrine.orm.entity_manager',
         'doctrine.dbal.default_connection',
@@ -139,5 +141,6 @@ final class TestKernel extends Kernel
 
         // Without a logger, Symfony writes the expected 404s to the error output.
         $container->services()->set('logger', NullLogger::class);
+        $container->services()->set('test.first_segment', FirstSegmentScope::class);
     }
 }

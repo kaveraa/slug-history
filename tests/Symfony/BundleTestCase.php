@@ -32,8 +32,8 @@ abstract class BundleTestCase extends TestCase
     protected function tearDown(): void
     {
         if ($this->kernel !== null) {
-            (new Filesystem())->remove($this->kernel->getProjectDir());
             $this->kernel->shutdown();
+            (new Filesystem())->remove($this->kernel->getProjectDir());
             $this->kernel = null;
         }
 

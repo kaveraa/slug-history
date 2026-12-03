@@ -19,8 +19,8 @@ final class HistoryCommand extends Command
 
     public function handle(SlugHistory $history): int
     {
-        $type = (string) $this->argument('type');
-        $id = (string) $this->argument('id');
+        $type = (string) $this->input->getArgument('type');
+        $id = (string) $this->input->getArgument('id');
 
         $rows = $history->allFor($type, $id);
 
@@ -31,12 +31,14 @@ final class HistoryCommand extends Command
         }
 
         $this->table(
-            ['Ancienne adresse', 'Portée', 'Mène vers', 'Retenue le'],
+            ['Ancienne adresse', 'Portée', 'Mène vers', 'Retenue le', 'Visites', 'Dernière visite'],
             array_map(static fn (PastSlug $past): array => [
                 $past->slug,
                 $past->scope === '' ? '-' : $past->scope,
                 $past->currentSlug,
                 $past->rememberedAt?->format('Y-m-d H:i') ?? '-',
+                $past->hits,
+                $past->lastHitAt?->format('Y-m-d H:i') ?? '-',
             ], $rows),
         );
 

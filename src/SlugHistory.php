@@ -7,6 +7,7 @@ namespace Kaveraa\SlugHistory;
 use DateTimeImmutable;
 use Kaveraa\SlugHistory\Exception\InvalidPurge;
 use Psr\Clock\ClockInterface;
+use Throwable;
 
 /**
  * The entry point: remember an old address, and find where it leads today.
@@ -85,6 +86,23 @@ final class SlugHistory
     }
 
     /**
+     * Deletes the entries nobody followed for this number of days. An address
+     * still in use stays, however old it is.
+     */
+    public function purgeUnusedFor(int $days): int
+    {
+        if ($days < 0) {
+            throw InvalidPurge::negative($days);
+        }
+
+        if (!$this->store instanceof TracksHits) {
+            throw InvalidPurge::untracked($this->store::class);
+        }
+
+        return $this->store->purgeUnused($this->clock->now()->modify('-' . $days . ' days'));
+    }
+
+    /**
      * The path to redirect to, or null when this path has no known past
      * address.
      *
@@ -92,6 +110,38 @@ final class SlugHistory
      * general: in /blog/categorie/mon-article, the last one names the content.
      */
     public function newPathFor(string $path, string $scope = '', ?string $type = null): ?string
+    {
+        return $this->resolve($path, $scope, $type)[1] ?? null;
+    }
+
+    /**
+     * Like newPathFor, for a visitor who is being redirected: the visit is
+     * counted.
+     */
+    public function follow(string $path, string $scope = '', ?string $type = null): ?string
+    {
+        $found = $this->resolve($path, $scope, $type);
+
+        if ($found === null) {
+            return null;
+        }
+
+        if ($this->store instanceof TracksHits) {
+            try {
+                $this->store->hit($found[0]->slug, $found[0]->scope, $this->clock->now());
+            } catch (Throwable) {
+                // Counting must never cost the visitor the redirect, for
+                // example while the hit columns are not migrated yet.
+            }
+        }
+
+        return $found[1];
+    }
+
+    /**
+     * @return array{PastSlug, string}|null
+     */
+    private function resolve(string $path, string $scope, ?string $type): ?array
     {
         $segments = Path::segments($path);
 
@@ -104,7 +154,7 @@ final class SlugHistory
 
             $rebuilt = Path::replaceSegment($path, $index, $past->currentSlug);
 
-            return $rebuilt === $path ? null : $rebuilt;
+            return $rebuilt === $path ? null : [$past, $rebuilt];
         }
 
         return null;
