@@ -47,6 +47,8 @@ GET /blog/mon-artcile     ->  301  /blog/mon-article
 - [Quand un contenu est supprimé](#quand-un-contenu-est-supprimé)
 - [Les commandes](#les-commandes)
 - [Ce que cela coûte](#ce-que-cela-coûte)
+- [Événements](#événements)
+- [Mettre à jour depuis la 1.0](#mettre-à-jour-depuis-la-10)
 - [Toutes les options](#toutes-les-options)
 - [Reprendre l'historique en main](#reprendre-lhistorique-en-main)
 - [Ce que ce paquet ne fait pas](#ce-que-ce-paquet-ne-fait-pas)
@@ -184,6 +186,14 @@ Au moment de rediriger, l'adresse seule ne dit pas dans quelle portee chercher :
 'scope' => fn ($request) => $request->segment(1) ?? '', // la langue est le premier morceau du chemin
 ```
 
+Sous Symfony, donnez l'identifiant d'un service invocable qui reçoit la requête et rend la portée :
+
+```yaml
+# config/packages/slug_history.yaml
+slug_history:
+    scope_resolver: App\Routing\LocaleScope # public function __invoke(Request $request): string
+```
+
 ## Quand un contenu est supprimé
 
 Ses anciennes adresses sont oubliées : elles ne doivent pas mener vers une page qui n'existe plus.
@@ -195,17 +205,33 @@ Avec les suppressions douces de Laravel (`SoftDeletes`), la mise à la corbeille
 ```bash
 php artisan slugs:history "App\Models\Article" 12   # les anciennes adresses d'un contenu
 php artisan slugs:purge --older-than=365            # efface les entrees de plus d'un an
+php artisan slugs:purge --unused-for=365            # efface les entrees que personne n'a suivies depuis un an
+php artisan slugs:check /blog/mon-artcile --scope=fr # ou mene cette adresse aujourd'hui ?
+php artisan slugs:import anciennes-adresses.csv     # remplit l'historique lors d'une migration de site
 ```
 
-Sous Symfony : `php bin/console slugs:history` et `php bin/console slugs:purge`.
+Sous Symfony : les mêmes commandes, avec `php bin/console`.
 
-Faut-il purger ? Une entrée pèse quelques dizaines d'octets et une redirection qui marche encore dix ans plus tard n'a jamais gêné personne. Purgez seulement si la table devient vraiment grosse, ou si votre politique de conservation l'impose.
+Le fichier d'import contient une ligne par ancienne adresse : `type,id,ancien slug,slug actuel,portée`, la portée étant facultative. Une première ligne qui commence par `type` est lue comme un en-tête. Les lignes qui n'ont pas pu être retenues sont listées à la fin.
+
+Faut-il purger ? Une entrée pèse quelques dizaines d'octets et une redirection qui marche encore dix ans plus tard n'a jamais gêné personne. Purgez seulement si la table devient vraiment grosse, ou si votre politique de conservation l'impose. Préférez alors `--unused-for` : une adresse encore suivie reste, quel que soit son âge. Chaque entrée compte ses visites, `slugs:history` les affiche.
 
 ## Ce que cela coûte
 
 - **Une table**, `past_slugs`, avec un index unique sur `(slug, scope)`.
 - **Une ligne écrite par renommage**, pas par enregistrement : sauvegarder un article sans toucher au titre n'écrit rien.
-- **Une requête par 404**, et zéro le reste du temps.
+- **Une requête par 404**, plus une écriture par redirection pour compter la visite, et zéro le reste du temps.
+
+## Événements
+
+Chaque redirection déclenche un événement `Kaveraa\SlugHistory\Event\SlugRedirected`, par le dispatcher d'événements de Laravel ou celui de Symfony. Il porte `from`, `to` et `status` : de quoi journaliser les redirections, ou retrouver les liens internes qui pointent encore vers une ancienne adresse.
+
+## Mettre à jour depuis la 1.0
+
+La version 1.1 ajoute deux colonnes pour compter les visites. Tant qu'elles n'existent pas, tout continue de marcher, seules les visites ne sont pas comptées.
+
+- Laravel : `php artisan vendor:publish --tag=slug-history-upgrade`, puis `php artisan migrate`.
+- Symfony : `php bin/console slugs:install` ajoute les colonnes manquantes.
 
 ## Toutes les options
 
@@ -216,6 +242,7 @@ Faut-il purger ? Une entrée pèse quelques dizaines d'octets et une redirection
 | `auto_redirect` | `true` | Branche la redirection toute seule, dans la pile globale. Mettez `false` pour la poser vous-même |
 | `keep_for_days` | `null` | Durée de conservation par défaut de `slugs:purge`. `null` : pour toujours |
 | `scope` | `''` | Portée par défaut. Une fonction recevant la requête est acceptée, pour un site multilingue |
+| `scope_resolver` | `null` | Symfony seulement : identifiant d'un service invocable qui lit la portée dans la requête. Remplace `scope` à la redirection |
 
 ## Reprendre l'historique en main
 
@@ -251,7 +278,9 @@ $this->history->newPathFor('/blog/mon-artcile'); // /blog/mon-article
 git clone https://github.com/kaveraa/slug-history.git
 cd slug-history
 composer install
-vendor/bin/phpunit
+composer test      # PHPUnit
+composer analyse   # PHPStan
+composer cs        # style du code, composer cs:fix pour l'appliquer
 ```
 
 Les trois rangements (mémoire, Eloquent, DBAL) passent le même contrat de test, `tests/Support/StoreContract.php` : c'est ce qui garantit que Laravel et Symfony se comportent exactement pareil.
