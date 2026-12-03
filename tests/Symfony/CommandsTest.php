@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kaveraa\SlugHistory\Tests\Symfony;
 
 use Kaveraa\SlugHistory\PastSlug;
+use Kaveraa\SlugHistory\SlugHistory;
 use Kaveraa\SlugHistory\Store;
 use Kaveraa\SlugHistory\Symfony\Command\HistoryCommand;
 use Kaveraa\SlugHistory\Symfony\Command\InstallCommand;
@@ -90,6 +91,29 @@ final class CommandsTest extends BundleTestCase
         }
 
         self::assertNotNull($this->store($container)->find('vieux'), 'rien n\'a été effacé');
+    }
+
+    public function test_purge_can_keep_the_addresses_still_followed(): void
+    {
+        $container = $this->boot();
+        $this->seed($container);
+
+        $history = $container->get(SlugHistory::class);
+        self::assertInstanceOf(SlugHistory::class, $history);
+        $history->follow('/vieux');
+
+        $tester = $this->tester($container, PurgeCommand::class);
+        $tester->execute(['--unused-for' => '30'], ['decorated' => false]);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertStringContainsString('0 ancienne(s) adresse(s) sans visite', $tester->getDisplay());
+        self::assertNotNull($this->store($container)->find('vieux'), 'encore suivie');
+
+        $both = $this->tester($container, PurgeCommand::class);
+        $both->execute(['--older-than' => '30', '--unused-for' => '30'], ['decorated' => false]);
+
+        self::assertSame(Command::FAILURE, $both->getStatusCode());
+        self::assertStringContainsString('pas les deux', $both->getDisplay());
     }
 
     public function test_history_lists_the_past_addresses_of_one_content(): void

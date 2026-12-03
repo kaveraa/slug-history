@@ -31,12 +31,14 @@ final class HistoryCommand extends Command
         }
 
         $this->table(
-            ['Ancienne adresse', 'Portée', 'Mène vers', 'Retenue le'],
+            ['Ancienne adresse', 'Portée', 'Mène vers', 'Retenue le', 'Visites', 'Dernière visite'],
             array_map(static fn (PastSlug $past): array => [
                 $past->slug,
                 $past->scope === '' ? '-' : $past->scope,
                 $past->currentSlug,
                 $past->rememberedAt?->format('Y-m-d H:i') ?? '-',
+                $past->hits,
+                $past->lastHitAt?->format('Y-m-d H:i') ?? '-',
             ], $rows),
         );
 

@@ -8,6 +8,7 @@ use Kaveraa\SlugHistory\Exception\InvalidPurge;
 use Kaveraa\SlugHistory\FrozenClock;
 use Kaveraa\SlugHistory\InMemoryStore;
 use Kaveraa\SlugHistory\SlugHistory;
+use Kaveraa\SlugHistory\Store;
 use PHPUnit\Framework\TestCase;
 
 final class SlugHistoryTest extends TestCase
@@ -173,6 +174,41 @@ final class SlugHistoryTest extends TestCase
 
         self::assertSame([], $this->history->allFor(self::ARTICLE, 1));
         self::assertNull($this->history->newPathFor('/premier'));
+    }
+
+    public function test_a_redirected_visit_is_counted_a_lookup_is_not(): void
+    {
+        $this->history->remember(self::ARTICLE, 1, 'ancien', 'nouveau');
+
+        self::assertSame('/blog/nouveau', $this->history->newPathFor('/blog/ancien'));
+        self::assertSame(0, $this->history->find('ancien')?->hits);
+
+        self::assertSame('/blog/nouveau', $this->history->follow('/blog/ancien'));
+
+        $found = $this->history->find('ancien');
+
+        self::assertSame(1, $found?->hits);
+        self::assertEquals($this->clock->now(), $found->lastHitAt);
+    }
+
+    public function test_an_address_still_followed_survives_the_unused_purge(): void
+    {
+        $this->history->remember(self::ARTICLE, 1, 'suivi', 'actuel');
+        $this->history->remember(self::ARTICLE, 2, 'oublie', 'actuel-2');
+
+        $this->clock->moveTo('2026-06-10 09:00:00');
+        $this->history->follow('/suivi');
+
+        self::assertSame(1, $this->history->purgeUnusedFor(30));
+        self::assertNull($this->history->find('oublie'));
+        self::assertNotNull($this->history->find('suivi'));
+    }
+
+    public function test_the_unused_purge_needs_a_store_that_counts_visits(): void
+    {
+        $this->expectException(InvalidPurge::class);
+
+        (new SlugHistory(self::createStub(Store::class)))->purgeUnusedFor(30);
     }
 
     public function test_a_negative_window_is_refused(): void

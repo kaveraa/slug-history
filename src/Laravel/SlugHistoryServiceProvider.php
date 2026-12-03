@@ -27,6 +27,8 @@ final class SlugHistoryServiceProvider extends ServiceProvider
 
     private const MIGRATION = __DIR__ . '/../../database/migrations/create_past_slugs_table.php';
 
+    private const UPGRADE = __DIR__ . '/../../database/migrations/add_hits_to_past_slugs_table.php';
+
     public function register(): void
     {
         $this->mergeConfigFrom(self::CONFIG, 'slug-history');
@@ -65,6 +67,12 @@ final class SlugHistoryServiceProvider extends ServiceProvider
             $this->publishes([
                 self::MIGRATION => database_path('migrations/' . date('Y_m_d_His') . '_create_past_slugs_table.php'),
             ], 'slug-history-migrations');
+
+            // Only for a table created before 1.1: publishing the first
+            // migration again would create the table a second time.
+            $this->publishes([
+                self::UPGRADE => database_path('migrations/' . date('Y_m_d_His') . '_add_hits_to_past_slugs_table.php'),
+            ], 'slug-history-upgrade');
 
             $this->commands([InstallCommand::class, PurgeCommand::class, HistoryCommand::class]);
         }

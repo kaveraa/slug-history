@@ -11,6 +11,7 @@ use Doctrine\DBAL\Types\Types;
 use InvalidArgumentException;
 use Kaveraa\SlugHistory\PastSlug;
 use Kaveraa\SlugHistory\Store;
+use Kaveraa\SlugHistory\TracksHits;
 
 /**
  * Where the past addresses are kept in a table, through Doctrine DBAL.
@@ -19,11 +20,8 @@ use Kaveraa\SlugHistory\Store;
  * to its ORM configuration, and these writes can happen during a flush without
  * opening a second one.
  */
-final class DbalStore implements Store
+final class DbalStore implements Store, TracksHits
 {
-    /** The columns we read, in the order they are read back. */
-    private const COLUMNS = 'id, subject_type, subject_id, slug, current_slug, scope, created_at';
-
     public function __construct(
         private readonly Connection $connection,
         /** The table name, if the application does not want the default one. */
@@ -60,7 +58,7 @@ final class DbalStore implements Store
     public function find(string $slug, string $scope = '', ?string $type = null): ?PastSlug
     {
         $row = $this->connection->fetchAssociative(
-            sprintf('SELECT %s FROM %s WHERE slug = ? AND scope = ?', self::COLUMNS, $this->table),
+            sprintf('SELECT * FROM %s WHERE slug = ? AND scope = ?', $this->table),
             [$slug, $scope],
         );
 
@@ -106,8 +104,7 @@ final class DbalStore implements Store
     {
         $rows = $this->connection->fetchAllAssociative(
             sprintf(
-                'SELECT %s FROM %s WHERE subject_type = ? AND subject_id = ? ORDER BY id',
-                self::COLUMNS,
+                'SELECT * FROM %s WHERE subject_type = ? AND subject_id = ? ORDER BY id',
                 $this->table,
             ),
             [$type, (string) $id],
@@ -125,6 +122,27 @@ final class DbalStore implements Store
         );
     }
 
+    public function hit(string $slug, string $scope, DateTimeImmutable $at): void
+    {
+        $this->connection->executeStatement(
+            sprintf('UPDATE %s SET hits = hits + 1, last_hit_at = ? WHERE slug = ? AND scope = ?', $this->table),
+            [$at, $slug, $scope],
+            [Types::DATETIME_IMMUTABLE],
+        );
+    }
+
+    public function purgeUnused(DateTimeImmutable $before): int
+    {
+        return (int) $this->connection->executeStatement(
+            sprintf(
+                'DELETE FROM %s WHERE last_hit_at < ? OR (last_hit_at IS NULL AND created_at < ?)',
+                $this->table,
+            ),
+            [$before, $before],
+            [Types::DATETIME_IMMUTABLE, Types::DATETIME_IMMUTABLE],
+        );
+    }
+
     /**
      * A table row becomes a past address again.
      *
@@ -132,8 +150,10 @@ final class DbalStore implements Store
      */
     private function hydrate(array $row): PastSlug
     {
-        $at = Type::getType(Types::DATETIME_IMMUTABLE)
-            ->convertToPHPValue($row['created_at'], $this->connection->getDatabasePlatform());
+        $dates = Type::getType(Types::DATETIME_IMMUTABLE);
+        $platform = $this->connection->getDatabasePlatform();
+        $at = $dates->convertToPHPValue($row['created_at'], $platform);
+        $lastHit = $dates->convertToPHPValue($row['last_hit_at'] ?? null, $platform);
 
         return new PastSlug(
             (string) $row['subject_type'],
@@ -142,6 +162,8 @@ final class DbalStore implements Store
             (string) $row['current_slug'],
             (string) $row['scope'],
             $at instanceof DateTimeImmutable ? $at : null,
+            $lastHit instanceof DateTimeImmutable ? $lastHit : null,
+            (int) ($row['hits'] ?? 0),
         );
     }
 }

@@ -44,6 +44,8 @@ final class EloquentStoreTest extends StoreContract
             $table->string('current_slug', 191);
             $table->string('scope', 191)->default('');
             $table->timestamp('created_at')->nullable();
+            $table->timestamp('last_hit_at')->nullable();
+            $table->unsignedInteger('hits')->default(0);
             $table->unique(['slug', 'scope']);
             $table->index(['subject_type', 'subject_id']);
         });

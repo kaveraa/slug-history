@@ -39,22 +39,47 @@ final class PurgeCommand extends Command
             InputOption::VALUE_REQUIRED,
             'Âge en jours à partir duquel une ancienne adresse est effacée.',
         );
+
+        $this->addOption(
+            'unused-for',
+            null,
+            InputOption::VALUE_REQUIRED,
+            'Nombre de jours sans visite à partir duquel une ancienne adresse est effacée.',
+        );
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        $days = $this->days($io, $input->getOption('older-than'));
+        $olderThan = $input->getOption('older-than');
+        $unusedFor = $input->getOption('unused-for');
+        $unused = $unusedFor !== null && $unusedFor !== '';
+
+        if ($unused && $olderThan !== null && $olderThan !== '') {
+            $io->error('Choisissez --older-than ou --unused-for, pas les deux.');
+
+            return Command::FAILURE;
+        }
+
+        $days = $this->days($io, $unused ? $unusedFor : $olderThan);
 
         if ($days === null) {
             return Command::FAILURE;
         }
 
-        $gone = $this->history->purgeOlderThan($days);
+        if ($unused) {
+            $io->success(sprintf(
+                '%d ancienne(s) adresse(s) sans visite depuis %d jour(s) ont été effacées.',
+                $this->history->purgeUnusedFor($days),
+                $days,
+            ));
+
+            return Command::SUCCESS;
+        }
 
         $io->success(sprintf(
             '%d ancienne(s) adresse(s) de plus de %d jour(s) ont été effacées.',
-            $gone,
+            $this->history->purgeOlderThan($days),
             $days,
         ));
 

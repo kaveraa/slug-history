@@ -43,7 +43,7 @@ final class RedirectToCurrentSlug
             return $response;
         }
 
-        $path = $this->history->newPathFor($request->getPathInfo(), $this->scopeFor($request));
+        $path = $this->history->follow($request->getPathInfo(), $this->scopeFor($request));
 
         if ($path === null) {
             return $response;

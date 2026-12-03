@@ -10,13 +10,14 @@ use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Query\Builder;
 use Kaveraa\SlugHistory\PastSlug;
 use Kaveraa\SlugHistory\Store;
+use Kaveraa\SlugHistory\TracksHits;
 use stdClass;
 
 /**
  * Where past addresses are kept, in a plain table, through the query builder.
  * No Eloquent model: just a table, with no events of its own.
  */
-final class EloquentStore implements Store
+final class EloquentStore implements Store, TracksHits
 {
     /** The format every database understands. */
     private const DATE = 'Y-m-d H:i:s';
@@ -42,6 +43,7 @@ final class EloquentStore implements Store
                 'created_at' => ($past->rememberedAt ?? new DateTimeImmutable())->format(self::DATE),
             ]],
             ['slug', 'scope'],
+            // No hit column here: a table not migrated to 1.1 must still accept renames.
             ['subject_type', 'subject_id', 'current_slug', 'created_at'],
         );
     }
@@ -101,6 +103,24 @@ final class EloquentStore implements Store
         return $this->rows()->where('created_at', '<', $before->format(self::DATE))->delete();
     }
 
+    public function hit(string $slug, string $scope, DateTimeImmutable $at): void
+    {
+        $this->rows()
+            ->where('slug', $slug)
+            ->where('scope', $scope)
+            ->increment('hits', 1, ['last_hit_at' => $at->format(self::DATE)]);
+    }
+
+    public function purgeUnused(DateTimeImmutable $before): int
+    {
+        $date = $before->format(self::DATE);
+
+        return $this->rows()
+            ->where('last_hit_at', '<', $date)
+            ->orWhere(static fn (Builder $never): Builder => $never->whereNull('last_hit_at')->where('created_at', '<', $date))
+            ->delete();
+    }
+
     private function of(string $type, int|string $id): Builder
     {
         return $this->rows()->where('subject_type', $type)->where('subject_id', (string) $id);
@@ -123,6 +143,7 @@ final class EloquentStore implements Store
     private function hydrate(stdClass $row): PastSlug
     {
         $at = $row->created_at ?? null;
+        $lastHit = $row->last_hit_at ?? null;
 
         return new PastSlug(
             (string) $row->subject_type,
@@ -131,6 +152,8 @@ final class EloquentStore implements Store
             (string) $row->current_slug,
             (string) ($row->scope ?? ''),
             $at === null ? null : new DateTimeImmutable((string) $at),
+            $lastHit === null ? null : new DateTimeImmutable((string) $lastHit),
+            (int) ($row->hits ?? 0),
         );
     }
 }

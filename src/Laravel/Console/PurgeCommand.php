@@ -15,13 +15,25 @@ use Kaveraa\SlugHistory\SlugHistory;
  */
 final class PurgeCommand extends Command
 {
-    protected $signature = 'slugs:purge {--older-than= : Nombre de jours au-delà duquel une adresse est oubliée}';
+    protected $signature = 'slugs:purge
+        {--older-than= : Nombre de jours au-delà duquel une adresse est oubliée}
+        {--unused-for= : Nombre de jours sans visite au-delà duquel une adresse est oubliée}';
 
     protected $description = 'Oublie les anciennes adresses trop vieilles';
 
     public function handle(SlugHistory $history): int
     {
-        $given = $this->option('older-than');
+        $olderThan = $this->option('older-than');
+        $unusedFor = $this->option('unused-for');
+        $unused = $unusedFor !== null && $unusedFor !== '';
+
+        if ($unused && $olderThan !== null && $olderThan !== '') {
+            $this->error('Choisissez --older-than ou --unused-for, pas les deux.');
+
+            return self::FAILURE;
+        }
+
+        $given = $unused ? $unusedFor : $olderThan;
         $value = $given === null || $given === '' ? $this->config() : $given;
 
         if ($value === null || $value === '') {
@@ -46,11 +58,19 @@ final class PurgeCommand extends Command
             return self::FAILURE;
         }
 
-        $gone = $history->purgeOlderThan($days);
+        if ($unused) {
+            $this->info(sprintf(
+                '%d ancienne(s) adresse(s) oubliée(s), sans visite depuis %d jour(s).',
+                $history->purgeUnusedFor($days),
+                $days,
+            ));
+
+            return self::SUCCESS;
+        }
 
         $this->info(sprintf(
             '%d ancienne(s) adresse(s) oubliée(s), au-delà de %d jour(s).',
-            $gone,
+            $history->purgeOlderThan($days),
             $days,
         ));
 
