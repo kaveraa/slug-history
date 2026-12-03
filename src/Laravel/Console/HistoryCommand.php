@@ -19,8 +19,8 @@ final class HistoryCommand extends Command
 
     public function handle(SlugHistory $history): int
     {
-        $type = (string) $this->argument('type');
-        $id = (string) $this->argument('id');
+        $type = (string) $this->input->getArgument('type');
+        $id = (string) $this->input->getArgument('id');
 
         $rows = $history->allFor($type, $id);
 

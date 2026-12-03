@@ -22,6 +22,7 @@ final class PathTest extends TestCase
         yield 'root' => ['/', []];
         yield 'empty' => ['', []];
         yield 'one segment' => ['/contact', ['contact']];
+        yield 'not a valid url' => ['//a:b/c', ['a:b', 'c']];
         yield 'deep' => ['/fr/blog/2026/mon-article', ['fr', 'blog', '2026', 'mon-article']];
     }
 
