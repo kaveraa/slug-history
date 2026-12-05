@@ -15,4 +15,9 @@ final class InvalidPurge extends InvalidArgumentException implements SlugHistory
             $days,
         ));
     }
+
+    public static function untracked(string $store): self
+    {
+        return new self(sprintf('The store %s does not count visits: it cannot tell which addresses are unused.', $store));
+    }
 }

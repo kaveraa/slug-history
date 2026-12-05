@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Kaveraa\SlugHistory\Tests\Symfony;
 
 use Kaveraa\SlugHistory\PastSlug;
+use Kaveraa\SlugHistory\SlugHistory;
 use Kaveraa\SlugHistory\Store;
+use Kaveraa\SlugHistory\Symfony\Command\CheckCommand;
 use Kaveraa\SlugHistory\Symfony\Command\HistoryCommand;
+use Kaveraa\SlugHistory\Symfony\Command\ImportCommand;
 use Kaveraa\SlugHistory\Symfony\Command\InstallCommand;
 use Kaveraa\SlugHistory\Symfony\Command\PurgeCommand;
 use Kaveraa\SlugHistory\Tests\Doctrine\Entity\Article;
@@ -90,6 +93,59 @@ final class CommandsTest extends BundleTestCase
         }
 
         self::assertNotNull($this->store($container)->find('vieux'), 'rien n\'a été effacé');
+    }
+
+    public function test_purge_can_keep_the_addresses_still_followed(): void
+    {
+        $container = $this->boot();
+        $this->seed($container);
+
+        $history = $container->get(SlugHistory::class);
+        self::assertInstanceOf(SlugHistory::class, $history);
+        $history->follow('/vieux');
+
+        $tester = $this->tester($container, PurgeCommand::class);
+        $tester->execute(['--unused-for' => '30'], ['decorated' => false]);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertStringContainsString('0 ancienne(s) adresse(s) sans visite', $tester->getDisplay());
+        self::assertNotNull($this->store($container)->find('vieux'), 'encore suivie');
+
+        $both = $this->tester($container, PurgeCommand::class);
+        $both->execute(['--older-than' => '30', '--unused-for' => '30'], ['decorated' => false]);
+
+        self::assertSame(Command::FAILURE, $both->getStatusCode());
+        self::assertStringContainsString('pas les deux', $both->getDisplay());
+    }
+
+    public function test_import_then_check_an_address(): void
+    {
+        $container = $this->boot();
+
+        $file = (string) tempnam(sys_get_temp_dir(), 'slugs');
+        file_put_contents($file, Article::class . ",1,ancien,nouveau\n" . Article::class . ",2,pareil,pareil\n");
+
+        $import = $this->tester($container, ImportCommand::class);
+
+        try {
+            $import->execute(['file' => $file], ['decorated' => false]);
+        } finally {
+            unlink($file);
+        }
+
+        self::assertSame(Command::SUCCESS, $import->getStatusCode());
+        self::assertStringContainsString('1 ancienne(s) adresse(s) importée(s)', $import->getDisplay());
+        self::assertStringContainsString('ignorée(s) : 2', $import->getDisplay());
+
+        $check = $this->tester($container, CheckCommand::class);
+        $check->execute(['path' => '/blog/ancien'], ['decorated' => false]);
+
+        self::assertStringContainsString('/blog/ancien -> /blog/nouveau', $check->getDisplay());
+
+        $missing = $this->tester($container, ImportCommand::class);
+        $missing->execute(['file' => $file], ['decorated' => false]);
+
+        self::assertSame(Command::FAILURE, $missing->getStatusCode());
     }
 
     public function test_history_lists_the_past_addresses_of_one_content(): void

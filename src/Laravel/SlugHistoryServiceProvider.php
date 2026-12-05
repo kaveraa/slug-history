@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Kaveraa\SlugHistory\Laravel;
 
 use Closure;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Support\ServiceProvider;
+use Kaveraa\SlugHistory\Laravel\Console\CheckCommand;
 use Kaveraa\SlugHistory\Laravel\Console\HistoryCommand;
+use Kaveraa\SlugHistory\Laravel\Console\ImportCommand;
 use Kaveraa\SlugHistory\Laravel\Console\InstallCommand;
 use Kaveraa\SlugHistory\Laravel\Console\PurgeCommand;
 use Kaveraa\SlugHistory\Laravel\Middleware\RedirectToCurrentSlug;
@@ -26,6 +29,8 @@ final class SlugHistoryServiceProvider extends ServiceProvider
     private const CONFIG = __DIR__ . '/../../config/slug-history.php';
 
     private const MIGRATION = __DIR__ . '/../../database/migrations/create_past_slugs_table.php';
+
+    private const UPGRADE = __DIR__ . '/../../database/migrations/add_hits_to_past_slugs_table.php';
 
     public function register(): void
     {
@@ -53,6 +58,7 @@ final class SlugHistoryServiceProvider extends ServiceProvider
                 $app->make(SlugHistory::class),
                 (int) $app->make('config')->get('slug-history.status', 301),
                 self::scope($app->make('config')->get('slug-history.scope', '')),
+                $app->make(Dispatcher::class),
             ),
         );
     }
@@ -66,7 +72,19 @@ final class SlugHistoryServiceProvider extends ServiceProvider
                 self::MIGRATION => database_path('migrations/' . date('Y_m_d_His') . '_create_past_slugs_table.php'),
             ], 'slug-history-migrations');
 
-            $this->commands([InstallCommand::class, PurgeCommand::class, HistoryCommand::class]);
+            // Only for a table created before 1.1: publishing the first
+            // migration again would create the table a second time.
+            $this->publishes([
+                self::UPGRADE => database_path('migrations/' . date('Y_m_d_His') . '_add_hits_to_past_slugs_table.php'),
+            ], 'slug-history-upgrade');
+
+            $this->commands([
+                InstallCommand::class,
+                PurgeCommand::class,
+                HistoryCommand::class,
+                ImportCommand::class,
+                CheckCommand::class,
+            ]);
         }
 
         if ((bool) $this->app->make('config')->get('slug-history.auto_redirect', true)) {

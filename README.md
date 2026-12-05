@@ -47,6 +47,8 @@ GET /blog/my-artcile     ->  301  /blog/my-article
 - [When content is deleted](#when-content-is-deleted)
 - [The commands](#the-commands)
 - [What it costs](#what-it-costs)
+- [Events](#events)
+- [Upgrading from 1.0](#upgrading-from-10)
 - [All the options](#all-the-options)
 - [Taking the history in your own hands](#taking-the-history-in-your-own-hands)
 - [What this package does not do](#what-this-package-does-not-do)
@@ -184,6 +186,14 @@ When redirecting, the address alone does not say which scope to look in: give a 
 'scope' => fn ($request) => $request->segment(1) ?? '', // the language is the first path segment
 ```
 
+With Symfony, give the id of an invokable service that receives the request and returns the scope:
+
+```yaml
+# config/packages/slug_history.yaml
+slug_history:
+    scope_resolver: App\Routing\LocaleScope # public function __invoke(Request $request): string
+```
+
 ## When content is deleted
 
 Its old addresses are forgotten: they must not lead to a page that no longer exists.
@@ -195,17 +205,33 @@ With Laravel soft deletes, moving content to the bin **keeps** the history, beca
 ```bash
 php artisan slugs:history "App\Models\Article" 12   # the old addresses of one piece of content
 php artisan slugs:purge --older-than=365            # clears entries older than a year
+php artisan slugs:purge --unused-for=365            # clears entries nobody followed for a year
+php artisan slugs:check /blog/my-artcile --scope=en # where does this address lead today?
+php artisan slugs:import old-addresses.csv          # fills the history for a site migration
 ```
 
-With Symfony: `php bin/console slugs:history` and `php bin/console slugs:purge`.
+With Symfony: the same commands, through `php bin/console`.
 
-Should you purge at all? One entry weighs a few dozen bytes, and a redirect that still works ten years later has never bothered anyone. Purge only if the table really grows, or if your retention policy asks for it.
+The import file holds one line per old address: `type,id,old slug,current slug,scope`, the scope being optional. A first line starting with `type` is read as a header. The lines that cannot be kept are listed at the end.
+
+Should you purge at all? One entry weighs a few dozen bytes, and a redirect that still works ten years later has never bothered anyone. Purge only if the table really grows, or if your retention policy asks for it. Prefer `--unused-for` then: an address still followed stays, however old it is. Each entry counts its visits, `slugs:history` shows them.
 
 ## What it costs
 
 - **One table**, `past_slugs`, with a unique index on `(slug, scope)`.
 - **One row written per rename**, not per save: saving an article without touching the title writes nothing.
-- **One query per 404**, and none the rest of the time.
+- **One query per 404**, plus one write per redirect to count the visit, and none the rest of the time.
+
+## Events
+
+Each redirect dispatches a `Kaveraa\SlugHistory\Event\SlugRedirected` event, through the Laravel event dispatcher or the Symfony one. It carries `from`, `to` and `status`: enough to log the redirects, or to find the internal links that still point at an old address.
+
+## Upgrading from 1.0
+
+Version 1.1 adds two columns to count the visits. Until they exist, everything keeps working, only the visits are not counted.
+
+- Laravel: `php artisan vendor:publish --tag=slug-history-upgrade`, then `php artisan migrate`.
+- Symfony: `php bin/console slugs:install` adds the missing columns.
 
 ## All the options
 
@@ -216,6 +242,7 @@ Should you purge at all? One entry weighs a few dozen bytes, and a redirect that
 | `auto_redirect` | `true` | Wires the redirect on its own, in the global stack. Set `false` to wire it yourself |
 | `keep_for_days` | `null` | Default retention of `slugs:purge`. `null`: forever |
 | `scope` | `''` | Default scope. A function receiving the request is accepted, for a multilingual site |
+| `scope_resolver` | `null` | Symfony only: id of an invokable service that reads the scope from the request. Replaces `scope` when redirecting |
 
 ## Taking the history in your own hands
 
@@ -251,7 +278,9 @@ $this->history->newPathFor('/blog/my-artcile'); // /blog/my-article
 git clone https://github.com/kaveraa/slug-history.git
 cd slug-history
 composer install
-vendor/bin/phpunit
+composer test      # PHPUnit
+composer analyse   # PHPStan
+composer cs        # code style, composer cs:fix to apply it
 ```
 
 The three stores (memory, Eloquent, DBAL) pass the same test contract, `tests/Support/StoreContract.php`: this is what guarantees that Laravel and Symfony behave exactly the same.

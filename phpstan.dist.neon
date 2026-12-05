@@ -1,0 +1,6 @@
+parameters:
+    level: 8
+    paths:
+        - src
+        # The HasSlugHistory trait is only analysed where a class uses it.
+        - tests/Laravel/Fixtures

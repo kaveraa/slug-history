@@ -31,7 +31,7 @@ final class InstallCommand extends Command
         $io = new SymfonyStyle($input, $output);
 
         if ($this->installer->install()) {
-            $io->success(sprintf('La table "%s" a été créée.', $this->installer->name()));
+            $io->success(sprintf('La table "%s" a été créée ou mise à jour.', $this->installer->name()));
 
             return Command::SUCCESS;
         }

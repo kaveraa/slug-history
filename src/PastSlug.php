@@ -23,6 +23,10 @@ final class PastSlug
         /** Optional: the language, the parent section, what makes the slug unique. */
         public readonly string $scope = '',
         public readonly ?DateTimeImmutable $rememberedAt = null,
+        /** The last time a visitor followed this address. */
+        public readonly ?DateTimeImmutable $lastHitAt = null,
+        /** How many times visitors followed this address. */
+        public readonly int $hits = 0,
     ) {
     }
 
@@ -33,6 +37,6 @@ final class PastSlug
 
     public function withCurrentSlug(string $currentSlug): self
     {
-        return new self($this->type, $this->id, $this->slug, $currentSlug, $this->scope, $this->rememberedAt);
+        return new self($this->type, $this->id, $this->slug, $currentSlug, $this->scope, $this->rememberedAt, $this->lastHitAt, $this->hits);
     }
 }

@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Kaveraa\SlugHistory\Symfony;
 
+use Closure;
+use Kaveraa\SlugHistory\Event\SlugRedirected;
 use Kaveraa\SlugHistory\SlugHistory;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
@@ -26,7 +29,10 @@ final class RedirectListener
         private readonly SlugHistory $history,
         /** 301 for a permanent move, 308 to keep the HTTP method. */
         private readonly int $status = 301,
-        private readonly string $scope = '',
+        /** A fixed scope, or a function that reads it from the request. */
+        private readonly Closure|string $scope = '',
+        /** Receives a SlugRedirected event for each redirect. */
+        private readonly ?EventDispatcherInterface $events = null,
     ) {
     }
 
@@ -42,13 +48,20 @@ final class RedirectListener
             return;
         }
 
-        $path = $this->history->newPathFor($request->getPathInfo(), $this->scope);
+        $path = $this->history->follow($request->getPathInfo(), $this->scopeFor($request));
 
         if ($path === null) {
             return;
         }
 
+        $this->events?->dispatch(new SlugRedirected($request->getPathInfo(), $path, $this->status));
+
         $event->setResponse(new RedirectResponse($this->target($request, $path), $this->status));
+    }
+
+    private function scopeFor(Request $request): string
+    {
+        return $this->scope instanceof Closure ? (string) ($this->scope)($request) : $this->scope;
     }
 
     /**

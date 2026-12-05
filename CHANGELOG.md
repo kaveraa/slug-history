@@ -6,6 +6,29 @@
 
 ## [Unreleased]
 
+### Ajouté / Added
+
+- **FR** Chaque ancienne adresse compte ses visites (`hits`, `last_hit_at`), affichées par `slugs:history`. `slugs:purge --unused-for=<jours>` n'efface que les adresses que personne n'a suivies depuis ce délai. Mise à jour depuis la 1.0 : voir le README.
+  **EN** Each old address counts its visits (`hits`, `last_hit_at`), shown by `slugs:history`. `slugs:purge --unused-for=<days>` only clears the addresses nobody followed for that long. Upgrading from 1.0: see the README.
+- **FR** Un événement `SlugRedirected` est déclenché à chaque redirection, sous Laravel comme sous Symfony.
+  **EN** A `SlugRedirected` event is dispatched on each redirect, with Laravel and with Symfony.
+- **FR** Commande `slugs:import` pour remplir l'historique depuis un fichier CSV, et commande `slugs:check` pour savoir où mène une adresse.
+  **EN** `slugs:import` command to fill the history from a CSV file, and `slugs:check` command to see where an address leads.
+- **FR** Option Symfony `scope_resolver` : un service qui lit la portée dans la requête, pour les sites multilingues.
+  **EN** Symfony `scope_resolver` option: a service that reads the scope from the request, for multilingual sites.
+
+### Corrigé / Fixed
+
+- **FR** Laravel : une application servie depuis un sous-dossier garde ce sous-dossier dans la redirection.
+  **EN** Laravel: an application served from a subfolder keeps that subfolder in the redirect.
+- **FR** Une adresse que `parse_url` ne sait pas lire (`//a:b/c`) ne provoque plus d'erreur 500 sur une 404.
+  **EN** An address `parse_url` cannot read (`//a:b/c`) no longer causes a 500 error on a 404.
+
+### Maintenance
+
+- **FR** PHPStan (niveau 8) et php-cs-fixer ajoutés à la CI.
+  **EN** PHPStan (level 8) and php-cs-fixer added to the CI.
+
 ## [1.0.4] - 2026-10-08
 
 ### Documentation
